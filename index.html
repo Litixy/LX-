@@ -668,7 +668,8 @@
     }
 
     const canvas = document.getElementById('effect-canvas');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', {alpha:true, desynchronized:true});
+    canvas.style.willChange='transform';
     let particles = [];
 
     function resizeCanvas() {
@@ -797,31 +798,36 @@
       renderRoma();
     }
 
+    // 表示は初心者向けの「普通のローマ字」を優先。
+    // 判定側は従来どおり xtsu / ltsu / ti / chi など幅広く許容する。
+    function friendlyDisplayRomaji(kana) {
+      const variants = kanaVariants(kana);
+      if (!variants.length) return '';
+      const scored = variants.map(v => {
+        let penalty = 0;
+        if (/[xl]/i.test(v)) penalty += 1000;
+        if (v.includes("n'")) penalty += 100;
+        penalty += v.length * 0.01;
+        return {v, penalty};
+      });
+      scored.sort((a,b) => a.penalty - b.penalty);
+      return scored[0].v;
+    }
+
     function renderRoma() {
-      const shown = currentCandidates.find(v => v.startsWith(currentInputBuffer)) || currentCandidates[0] || '';
+      const wordData = WORD_DATABASE.find(w => w.jp === currentWord);
+      const displayBase = friendlyDisplayRomaji(wordData?.kana || '');
       const typed = currentInputBuffer;
-
-      // 文字単位でDOMを作る。空文字spanを作らないことで先頭文字の欠落を防止。
-      const wrap = document.getElementById('roma-display');
-      wrap.innerHTML = '';
-
-      for (let i = 0; i < shown.length; i++) {
-        const span = document.createElement('span');
-        span.className = 'roma-char';
-        if (i < typed.length) span.classList.add('char-typed');
-        else if (i === typed.length) span.classList.add('char-current');
-        else span.classList.add('char-untyped');
-        span.textContent = shown[i];
-        wrap.appendChild(span);
+      let shown = displayBase || currentCandidates[0] || '';
+      // ti/chi 等の別入力をしている途中だけ、その入力に対応する候補を表示。
+      if (typed && !shown.startsWith(typed)) {
+        const compatible = currentCandidates.find(v => v.startsWith(typed));
+        if (compatible) shown = compatible;
       }
-
-      // 入力途中で表示候補が切り替わっても、常に「次に打つ1文字」が見える。
-      if (!shown.length) {
-        const span = document.createElement('span');
-        span.className = 'roma-char char-current';
-        span.textContent = '•';
-        wrap.appendChild(span);
-      }
+      const current = shown.charAt(typed.length);
+      const untyped = shown.substring(typed.length + 1);
+      document.getElementById('roma-display').innerHTML =
+        `<span class="char-typed">${typed}</span><span class="char-current">${current}</span><span class="char-untyped">${untyped}</span>`;
     }
 
     function currentKpm() {
@@ -922,6 +928,8 @@
       const key = normalizeKey(e.key);
       if (key.length !== 1 || !/^[a-z0-9' ]$/.test(key)) return;
       e.preventDefault();
+      lastInputAt=Date.now();
+      idleResidueTick=0;
       totalKeys++;
       const rect=document.getElementById('roma-display').getBoundingClientRect();
       const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
@@ -975,7 +983,7 @@
       const count=stage>=4 ? 10 : stage>=3 ? 8 : stage>=2 ? 6 : 4;
       for(let i=0;i<count;i++){
         const a=Math.random()*Math.PI*2;
-        addParticle({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:size*(.7+Math.random()*.8),color:palette[i%palette.length],shape:['star','spark','diamond','slash'][i%4],alpha:.9,life:.93,rot:Math.random()*6.28,vr:(Math.random()-.5)*.16});
+        addParticle({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:size*(.7+Math.random()*.8),color:palette[i%palette.length],shape:['star','diamond','triangle','spark','slash'][i%5],alpha:.9,life:.93,rot:Math.random()*6.28,vr:(Math.random()-.5)*.16});
       }
       if(stage>=2) screenPulse(stage+1);
       if(stage>=4) screenShake(Math.min(10,2+Math.sqrt(power)*.35));
@@ -995,23 +1003,28 @@
       setTimeout(()=>f.style.opacity=0,35+stage*10);
     }
 
+    let shakeAnimBox=null, shakeAnimBody=null;
     function screenShake(power){
-      // 高レベルほど「画面そのもの」が揺れる。低レベルではほぼ気づかない程度。
-      const strength=Math.min(42, Math.max(0.8, power));
+      // 高レベルだけ従来より大幅強化。アニメーションを重ねず滑らかにする。
+      const strength=Math.min(90,Math.max(.8,power));
       const box=document.getElementById('game-box');
-      const bx=strength*.55, by=strength*.45;
-      box.animate([
+      const high=strength>=18;
+      const bx=(high?1.05:.55)*strength, by=(high?.86:.45)*strength;
+      if(shakeAnimBox) shakeAnimBox.cancel();
+      shakeAnimBox=box.animate([
         {transform:`translate(${(Math.random()-.5)*bx}px,${(Math.random()-.5)*by}px)`},
-        {transform:`translate(${(Math.random()-.5)*bx}px,${(Math.random()-.5)*by}px)`},
+        {transform:`translate(${(Math.random()-.5)*bx*.72}px,${(Math.random()-.5)*by*.72}px)`},
+        {transform:`translate(${(Math.random()-.5)*bx*.42}px,${(Math.random()-.5)*by*.42}px)`},
         {transform:'translate(0,0)'}
-      ],{duration:90+Math.min(90,strength*2),easing:'cubic-bezier(.2,.8,.2,1)'});
-      if(strength>=10){
-        const sx=Math.min(28,strength*.42), sy=Math.min(22,strength*.34);
-        document.body.animate([
+      ],{duration:high?120:90+Math.min(90,strength*2),easing:'cubic-bezier(.2,.8,.2,1)',fill:'none'});
+      if(high){
+        const sx=Math.min(58,strength*.68), sy=Math.min(46,strength*.54);
+        if(shakeAnimBody) shakeAnimBody.cancel();
+        shakeAnimBody=document.body.animate([
           {transform:`translate(${(Math.random()-.5)*sx}px,${(Math.random()-.5)*sy}px)`},
-          {transform:`translate(${(Math.random()-.5)*sx}px,${(Math.random()-.5)*sy}px)`},
+          {transform:`translate(${(Math.random()-.5)*sx*.55}px,${(Math.random()-.5)*sy*.55}px)`},
           {transform:'translate(0,0)'}
-        ],{duration:105+Math.min(100,strength*2.2),easing:'cubic-bezier(.2,.8,.2,1)'});
+        ],{duration:135,easing:'cubic-bezier(.2,.8,.2,1)',fill:'none'});
       }
     }
 
@@ -1074,18 +1087,62 @@
       const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
       const stage=dopaStage(power);
       const palette=dopaPalette(stage);
-      const scale=3.2 + Math.pow(Math.max(0,power),0.62)*1.85 + [0,5,14,28,48,76,112,165][stage];
-      const count=complete ? (stage>=7?30:stage>=6?26:stage>=5?22:stage>=4?19:stage>=3?16:stage>=2?13:10) : (stage>=7?15:stage>=6?13:stage>=5?11:stage>=4?10:stage>=3?9:stage>=2?7:5);
-      for(let i=0;i<count;i++){
-        const a=Math.random()*Math.PI*2;
-        const radius=Math.max(rect.width,rect.height)*(.35+Math.random()*.25);
-        const speed=(3.2+scale*1.15)*(complete?3.0:1);
-        addParticle({x:cx+Math.cos(a)*radius,y:cy+Math.sin(a)*radius*.55,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:(3.0+scale*1.55)*(complete?2.35:1),color:palette[i%palette.length],shape:['star','spark','diamond','slash'][i%4],alpha:.92,life:.94,rot:Math.random()*6.28,vr:(Math.random()-.5)*.12});
+      const scale=0.55 + Math.pow(Math.max(0,power),0.48)*0.30 + [0,.8,1.8,3,4.8,7,10,14][stage];
+      // 円形だけにしない。一定回数ごとに「放射・斜め・渦・横流れ・星型」を切り替える。
+      const pattern=effectPattern%5;
+      const mainCount = complete ? (8+stage*2) : (4+Math.min(6,stage));
+      const makeVector=(i,total,baseSpeed)=>{
+        const t=i/Math.max(1,total);
+        let a;
+        if(pattern===0) a=Math.random()*Math.PI*2;                 // 放射
+        else if(pattern===1) a=(t-.5)*Math.PI*1.35+(Math.random()-.5)*.25; // 扇状
+        else if(pattern===2) a=t*Math.PI*4+(Math.random()-.5)*.35;        // 渦
+        else if(pattern===3) a=(Math.random()<.5?0:Math.PI)+(Math.random()-.5)*.42; // 横流れ
+        else a=(Math.random()<.5?1:-1)*Math.PI*.25+(Math.random()-.5)*1.1; // 斜め
+        const speed=baseSpeed*(.65+Math.random()*.7);
+        return [Math.cos(a)*speed,Math.sin(a)*speed];
+      };
+      for(let i=0;i<mainCount;i++){
+        const [vx,vy]=makeVector(i,mainCount,(2.0+scale*.48)*(complete?2.05:1));
+        const angle=Math.atan2(vy,vx);
+        addParticle({
+          x:cx+(Math.random()-.5)*10,y:cy+(Math.random()-.5)*7,vx,vy,
+          size:(.58+scale*.22+stage*.16)*(complete?1.9:1)*(0.72+Math.random()*.5),
+          color:palette[i%palette.length], shape:['star','diamond','triangle','spark','slash'][i%5],
+          alpha:.9, fade:complete?.9982:.991, sizeDecay:complete?.9994:.9978,
+          life:1, rot:angle, vr:(Math.random()-.5)*.12
+        });
+      }
+
+      // 細粒は残すが、数を増やしすぎず「小さい粒＋少数の大きめ粒」の密度で見せる。
+      const microCount = complete ? 78 + stage*10 : 24 + Math.min(16,stage*3);
+      for(let i=0;i<microCount;i++){
+        const [vx,vy]=makeVector(i,microCount,(1.0+scale*.18)*(complete?1.25:1));
+        const r=complete?Math.random()*Math.max(rect.width,rect.height)*.16:Math.random()*10;
+        const a=Math.atan2(vy,vx);
+        addParticle({
+          x:cx+Math.cos(a)*r, y:cy+Math.sin(a)*r*.55,
+          vx,vy,size:.18+Math.random()*.42+Math.min(.28,stage*.028),
+          color:palette[Math.floor(Math.random()*palette.length)],
+          shape:pattern===2?'diamond':(Math.random()<.5?'spark':(Math.random()<.55?'star':'diamond')),
+          alpha:.48+Math.random()*.34, fade:complete?.9994:.994, sizeDecay:.9997,
+          life:1, rot:Math.random()*6.28, vr:(Math.random()-.5)*.08
+        });
+      }
+
+      // 各バーストに少数だけ「大きな粒」を混ぜる。初期は小さく、高段階ほど存在感を出す。
+      const bigCount=complete ? Math.min(7,2+Math.floor(stage/2)) : (stage>=3?1:0);
+      for(let i=0;i<bigCount;i++){
+        const [vx,vy]=makeVector(i,Math.max(1,bigCount),(3.2+scale*.75)*(complete?1.7:1));
+        addParticle({x:cx,y:cy,vx,vy,size:(2.8+stage*1.05)*(complete?1.55:1),color:palette[(i+2)%palette.length],
+          shape:['diamond','star','slash'][i%3],alpha:.78,fade:.997,sizeDecay:.9991,life:1,rot:Math.atan2(vy,vx),vr:(Math.random()-.5)*.08});
       }
     }
 
     function dopaSync(power, combo, complete=false){
       const visualPower=dopaVisualPower(power,complete);
+      effectBurstCount++;
+      if(effectBurstCount%6===0 || complete) effectPattern=(effectPattern+1)%7;
       const rect=document.getElementById('jp-display').getBoundingClientRect();
       const wx=rect.left+rect.width/2, wy=rect.top+rect.height/2;
 
@@ -1098,46 +1155,104 @@
       if(stage>=1) screenRush(visualPower, complete);
       if(stage>=2) screenRush(visualPower*1.18, complete);
       if(stage>=4) screenRush(visualPower*1.28, complete);
+      // 高レベルだけ、従来よりさらに大きく・速く。低レベルの見た目は維持。
+      if(stage>=5){
+        const hi=stage-4;
+        const highPower=visualPower*(1.75+hi*.48);
+        screenRush(highPower, complete);
+        if(complete) screenRush(highPower*1.22, true);
+      }
       if(stage>=2) screenPulse(stage+1);
       if(stage>=3 && complete) megaBurst(wx,wy,visualPower+45,'CLEAR');
-      // レベルが上がるほど、入力中でも画面全体が少しずつ揺れる。
-      const shakeEvery = stage>=7 ? 2 : stage>=6 ? 3 : stage>=5 ? 4 : stage>=4 ? 5 : stage>=3 ? 7 : stage>=2 ? 12 : 0;
+      // 高レベルだけ画面揺れを大幅強化。
+      const shakeEvery = stage>=7 ? 3 : stage>=6 ? 4 : stage>=5 ? 5 : stage>=4 ? 5 : stage>=3 ? 7 : stage>=2 ? 12 : 0;
       if(shakeEvery && combo>0 && combo%shakeEvery===0){
-        const shakePower = Math.pow(stage+1,1.55)*2.2 + Math.log1p(visualPower)*1.7;
-        screenShake(Math.min(42, shakePower));
+        let shakePower=Math.pow(stage+1,1.55)*2.2+Math.log1p(visualPower)*1.7;
+        if(stage>=5) shakePower*=1.9+(stage-5)*.28;
+        screenShake(Math.min(stage>=5?82:42,shakePower));
       }
-      if(stage>=5 && complete) screenShake(Math.min(42, 10 + Math.pow(stage+1,1.65)*2.4 + Math.log1p(visualPower)*2.4));
+      if(stage>=5 && complete) screenShake(Math.min(90,22+Math.pow(stage+1,1.7)*3.8+Math.log1p(visualPower)*3.8));
     }
 
     function burstEffects(x,y,power,combo,complete=false){
       const stage=dopaStage(power);
-      const scale=3.8 + Math.pow(Math.max(0,power),0.66)*2.05 + [0,6,16,32,54,84,124,180][stage];
+      const scale=1.0 + Math.pow(Math.max(0,power),0.52)*0.58 + [0,1.5,3.5,6,9,13,18,25][stage];
       const palette=dopaPalette(stage);
-      // 数を無限に増やさず、サイズ・速度・飛距離で段階差を大きくする。
-      const count=complete ? (stage>=7?34:stage>=6?30:stage>=5?26:stage>=4?22:stage>=3?19:stage>=2?16:13) : (stage>=7?17:stage>=6?15:stage>=5?13:stage>=4?11:stage>=3?9:stage>=2?8:6);
-      const speed=(4.2+scale*2.65)*(complete?3.4:1);
-      const size=(3.6+scale*1.75)*(complete?3.0:1);
+      const high=stage>=5;
+      const highMul=high?(1.65+(stage-5)*.38):1;
+      const count=complete ? 22+stage*4 : 7+Math.min(8,stage*2);
+      const speed=(2.0+scale*.82)*(complete?1.75:1)*highMul;
+      const size=(0.9+scale*.25)*(complete?1.55:1)*highMul;
       for(let i=0;i<count;i++){
-        const a=Math.random()*Math.PI*2;
-        addParticle({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:size*(.7+Math.random()*.7),color:palette[i%palette.length],shape:['star','spark','diamond','slash'][i%4],alpha:.95,life:.92,rot:Math.random()*6.28,vr:(Math.random()-.5)*.16});
+        let a, px=x, py=y, vx, vy;
+        if(effectPattern===0){ a=Math.random()*Math.PI*2; vx=Math.cos(a)*speed; vy=Math.sin(a)*speed; }
+        else if(effectPattern===1){ a=(i/Math.max(1,count)-.5)*Math.PI*1.25+(Math.random()-.5)*.18; vx=Math.cos(a)*speed*1.15; vy=Math.sin(a)*speed*.72; }
+        else if(effectPattern===2){ a=(i/count)*Math.PI*4.5+(Math.random()-.5)*.22; vx=Math.cos(a)*speed; vy=Math.sin(a)*speed; }
+        else if(effectPattern===3){ vx=(Math.random()<.5?-1:1)*speed*(.9+Math.random()*.35); vy=(Math.random()-.5)*speed*.42; }
+        else if(effectPattern===4){ vx=(Math.random()-.5)*speed*.65; vy=-speed*(.8+Math.random()*.45); }
+        else if(effectPattern===5){ a=(Math.random()-.5)*Math.PI*.7; vx=Math.sin(a)*speed*.7; vy=Math.cos(a)*speed; }
+        else { a=Math.random()*Math.PI*2; vx=Math.cos(a)*speed*.65; vy=Math.sin(a)*speed*.65-speed*.45; }
+        addParticle({
+          x:px,y:py,vx,vy,
+          size:size*(.58+Math.random()*.62),color:palette[i%palette.length],
+          shape:['star','diamond','triangle','spark','slash'][i%5],alpha:.9,
+          fade:complete?.9992:.993,sizeDecay:complete?.9995:.9985,life:1,
+          rot:Math.random()*6.28,vr:(Math.random()-.5)*.16
+        });
+      }
+      // 画面全体に飛ぶ細粒。高レベルほど増えるが上限で軽さを守る。
+      const microCount=complete ? 42+stage*6 : 14+stage*3;
+      for(let i=0;i<microCount;i++){
+        let a;
+        if(effectPattern===0) a=Math.random()*Math.PI*2;
+        else if(effectPattern===1) a=(i/Math.max(1,microCount)-.5)*Math.PI*1.5+(Math.random()-.5)*.25;
+        else if(effectPattern===2) a=(i/microCount)*Math.PI*6+(Math.random()-.5)*.4;
+        else if(effectPattern===3) a=(Math.random()<.5?0:Math.PI)+(Math.random()-.5)*.5;
+        else a=(Math.random()<.5?1:-1)*Math.PI*.3+(Math.random()-.5)*1.0;
+        const s=(1.8+scale*.26)*(complete?1.35:1);
+        addParticle({
+          x:x+(Math.random()-.5)*10,y:y+(Math.random()-.5)*10,
+          vx:Math.cos(a)*s,vy:Math.sin(a)*s,
+          size:(.68+Math.random()*.95+stage*.14)*(stage>=5?1.55+(stage-5)*.3:1),
+          color:palette[Math.floor(Math.random()*palette.length)],
+          shape:['spark','star','diamond','triangle'][Math.floor(Math.random()*4)],alpha:.42+Math.random()*.35,
+          fade:complete?.9994:.9935,sizeDecay:.9997,life:1,rot:Math.random()*6.28,vr:(Math.random()-.5)*.06
+        });
       }
       if(complete){
-        // 完成時は速度・移動距離を大きくするだけ。粒数を爆増させない。
-        const rays=Math.min(14,5+stage*2);
+        // 完成時は一度上空へ逃がしてから落ちてくる「雨」パターンも混ぜる。
+        if((effectBurstCount+stage)%3===0){
+          const drops=Math.min(14,4+stage*2);
+          const hi=stage>=5?(1.7+(stage-5)*.35):1;
+          for(let i=0;i<drops;i++){
+            addParticle({x:Math.random()*canvas.width,y:-20-Math.random()*90,vx:(Math.random()-.5)*2.2*hi,vy:(2.8+stage*.5+Math.random()*2.5)*hi,size:(2.8+stage*1.15+Math.random()*2.6)*hi,color:palette[i%palette.length],shape:['star','diamond','triangle'][i%3],alpha:.75,fade:.997,sizeDecay:.9995,life:1,rot:Math.random()*6.28,vr:(Math.random()-.5)*.05});
+          }
+        }
+        const rays=Math.min(16,5+stage);
         for(let i=0;i<rays;i++){
           const a=(Math.PI*2/rays)*i+Math.random()*.18;
-          addParticle({x,y,vx:Math.cos(a)*(8+scale*2.2),vy:Math.sin(a)*(8+scale*2.2),size:1.8+scale*.48,color:palette[i%palette.length],shape:'slash',alpha:.8,life:.97,rot:a,vr:0});
+          addParticle({x,y,vx:Math.cos(a)*(8+scale*1.75),vy:Math.sin(a)*(8+scale*1.75),size:1.25+scale*.24+stage*.12,color:palette[i%palette.length],shape:'slash',alpha:.72,fade:.9994,sizeDecay:.9995,life:1,rot:a,vr:0});
         }
       }
     }
 
     function screenRush(power,complete=false){
       const stage=dopaStage(power);
-      const count=complete ? Math.min(6,2+stage) : (stage>=3?2:1);
-      const speed=4.2+Math.log1p(Math.max(0,power))*1.05 + stage*1.7;
+      const high=stage>=5;
+      const count=complete ? Math.min(high?11:8,3+stage+(high?2:0)) : (stage>=3?2:1);
+      const speed=(4.5+Math.log1p(Math.max(0,power))*1.05+stage*1.9)*(high?(1.7+(stage-5)*.32):1);
+      const sizeMul=high?(1.7+(stage-5)*.32):1;
       for(let i=0;i<count;i++){
-        const y=Math.random()*canvas.height;
-        addParticle({x:-40,y,vx:speed+Math.random()*speed*.4,vy:(Math.random()-.5)*1.5,size:1.2+Math.log1p(Math.max(0,power))*.15+stage*.28,alpha:.5,life:.965,color:dopaPalette(stage)[i%dopaPalette(stage).length],shape:'slash',rot:0,vr:0});
+        const mode=(effectPattern+i)%5;
+        let x,y,vx,vy;
+        // 外側→内側の突入は廃止。すべて画面中央付近から外へ拡散する。
+        const cx=canvas.width*.5, cy=canvas.height*.5;
+        const a=(Math.PI*2/count)*i + (Math.random()-.5)*.35;
+        const originR=10+stage*4;
+        x=cx+Math.cos(a)*originR; y=cy+Math.sin(a)*originR*.7;
+        vx=Math.cos(a)*speed; vy=Math.sin(a)*speed;
+        const levelSize=(2.4+Math.log1p(Math.max(0,power))*.24+stage*.95)*sizeMul;
+        addParticle({x,y,vx,vy,size:levelSize*(.9+Math.random()*.55),alpha:.58,life:.985,fade:.997,color:dopaPalette(stage)[i%dopaPalette(stage).length],shape:['slash','diamond','star','triangle'][i%4],rot:a,vr:(Math.random()-.5)*.08});
       }
     }
 
@@ -1146,30 +1261,33 @@
       const stage=dopaStage(power);
       const palette=dopaPalette(stage);
       const scale=Math.sqrt(Math.max(0,power)+1);
-      const count=stage>=4?10:stage>=3?8:6;
+      const count=stage>=5?12:stage>=3?9:7;
       for(let i=0;i<count;i++){
         const a=Math.random()*Math.PI*2, s=10+scale*2.5;
-        addParticle({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:4+scale*1.4,color:palette[i%palette.length],shape:['star','diamond','spark','slash'][i%4],alpha:1,life:.95,rot:Math.random()*6.28,vr:(Math.random()-.5)*.2});
+        addParticle({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:6.2+scale*1.8+stage*.7,color:palette[i%palette.length],shape:['star','diamond','spark','slash'][i%4],alpha:1,life:.95,rot:Math.random()*6.28,vr:(Math.random()-.5)*.2});
       }
     }
 
     function missEffect(x,y){ addParticle({x,y,vx:0,vy:0,size:18,color:'#FF5252',shape:'cross',alpha:.65,life:.86,rot:Math.PI/4}); }
 
     // パーティクル上限は低く固定。派手さは「数」ではなく「大きさ・速度・飛距離」で出す。
-    const MAX_PARTICLES = 140;
+    const MAX_PARTICLES = 430;
     function addParticle(p){
       if(particles.length >= MAX_PARTICLES) particles.shift();
       particles.push(p);
     }
 
-    function renderParticles(){
+    let lastParticleFrame=performance.now();
+    function renderParticles(now){
+      const dt=Math.min(32,Math.max(8,now-lastParticleFrame))/16.6667;
+      lastParticleFrame=now;
       ctx.clearRect(0,0,canvas.width,canvas.height);
       for(let i=particles.length-1;i>=0;i--){
         const p=particles[i];
-        p.x+=p.vx||0; p.y+=p.vy||0;
-        p.vx=(p.vx||0)*.988; p.vy=(p.vy||0)*.988+.045;
-        p.alpha*=p.life||.96; p.size*=.972; p.rot=(p.rot||0)+(p.vr||0);
-        if(p.alpha<.018||p.size<.5){particles.splice(i,1);continue;}
+        p.x+=(p.vx||0)*dt; p.y+=(p.vy||0)*dt;
+        p.vx=(p.vx||0)*Math.pow(.988,dt); p.vy=(p.vy||0)*Math.pow(.988,dt)+.045*dt;
+        p.alpha*=Math.pow(p.fade ?? (p.life ?? .985),dt); p.size*=Math.pow(p.sizeDecay ?? .994,dt); p.rot=(p.rot||0)+(p.vr||0)*dt;
+        if(p.alpha<.006||p.size<.32){particles.splice(i,1);continue;}
         ctx.globalAlpha=Math.max(0,p.alpha); ctx.fillStyle=p.color; ctx.strokeStyle=p.color;
         ctx.lineWidth=Math.max(.8,p.size*.10); ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot||0); ctx.beginPath();
         if(p.shape==='diamond'){ctx.moveTo(0,-p.size);ctx.lineTo(p.size,0);ctx.lineTo(0,p.size);ctx.lineTo(-p.size,0);ctx.closePath();ctx.fill();}
@@ -1203,10 +1321,14 @@
 
     let countdownId=null;
     let currentDopaStage=0;
+    let lastInputAt=0;
+    let idleResidueTick=0;
+    let effectPattern=0;
+    let effectBurstCount=0;
     function ambientStars() {
       // 背景に常時ほんのり浮く星。ゲーム中は入力エフェクトに負けない強さで、普段は控えめ。
-      if (particles.length > 70) return;
-      for (let i = 0; i < 6; i++) {
+      if (particles.length > 560) return;
+      for (let i = 0; i < 10; i++) {
         addParticle({
           x: Math.random()*canvas.width,
           y: Math.random()*canvas.height,
@@ -1224,10 +1346,49 @@
     }
     setInterval(ambientStars, 850);
 
+    // 入力していない「空白の時間」にも、直前のドパの余韻を残す。
+    // 高レベルほど粒を増やすのではなく、寿命・大きさ・広がりを伸ばして余韻を長くする。
+    function ambientDopaResidue(){
+      if(!isPlaying || isPaused || !startTime) return;
+      const now=Date.now();
+      const idle=now-(lastInputAt||now);
+      if(idle < 220) return;
+      const power=performanceLevel();
+      const stage=dopaStage(power);
+      const rect=document.getElementById('word-box')?.getBoundingClientRect();
+      if(!rect) return;
+      idleResidueTick++;
+      const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
+      // 高レベルほど少しだけ頻度を上げる。ただしパーティクル数は増やしすぎない。
+      const interval=Math.max(150, 300-stage*16);
+      if(idleResidueTick % Math.max(1,Math.round(interval/90))!==0) return;
+      const palette=dopaPalette(stage);
+      const count=stage>=5 ? 10 : stage>=3 ? 7 : 5;
+      const radius=22+stage*10+Math.min(70,Math.sqrt(Math.max(0,power))*2.2);
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2;
+        const r=radius*(.55+Math.random()*.65);
+        const life=.965 + Math.min(.025,stage*.003);
+        const size=((.38+Math.random()*.72)+stage*.12)*(stage>=5?1.65+(stage-5)*.3:1);
+        addParticle({
+          x:cx+Math.cos(a)*r, y:cy+Math.sin(a)*r,
+          vx:Math.cos(a)*(.12+stage*.025), vy:Math.sin(a)*(.12+stage*.025)-.035,
+          size, color:palette[(idleResidueTick+i)%palette.length],
+          shape:['star','diamond','spark','slash'][(idleResidueTick+i)%4],
+          alpha:.18+stage*.018, fade:.997, sizeDecay:.999, life:1, rot:Math.random()*6.28, vr:(Math.random()-.5)*.025
+        });
+      }
+      // 上位段階では、単語の周囲から薄い光の余韻も残す。
+      if(stage>=4 && idleResidueTick % 3===0){
+        addParticle({x:cx+(Math.random()-.5)*rect.width*.7,y:cy+(Math.random()-.5)*rect.height*.7,vx:0,vy:-.08,size:3+stage*.55,color:palette[idleResidueTick%palette.length],shape:'star',alpha:.14+stage*.012,fade:.993,sizeDecay:.998,life:1,rot:Math.random()*6.28,vr:.01});
+      }
+    }
+    setInterval(ambientDopaResidue, 90);
+
     function startGame(){
       if(countdownId) clearInterval(countdownId);
       if(timerId) clearInterval(timerId);
-      score=0;combo=0;maxCombo=0;totalKeys=0;correctKeys=0;timeLeft=50;isPlaying=false;isPaused=false;startTime=null;dopaGauge=0;lastRank='D';particles.length=0;currentDopaStage=0;applyLevelDesign(0);
+      score=0;combo=0;maxCombo=0;totalKeys=0;correctKeys=0;timeLeft=50;isPlaying=false;isPaused=false;startTime=null;dopaGauge=0;lastRank='D';particles.length=0;currentDopaStage=0;lastInputAt=Date.now();idleResidueTick=0;effectPattern=0;effectBurstCount=0;applyLevelDesign(0);
       try{initAudio();if(audioCtx?.state==='suspended')audioCtx.resume();}catch(e){}
       const overlay=document.getElementById('start-overlay');
       overlay.style.display='flex';
