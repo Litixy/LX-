@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LX TYPING</title>
+  
+  <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='%2300C4FF'/><stop offset='50%' stop-color='%237000FF'/><stop offset='100%' stop-color='%23FF007A'/></linearGradient></defs><rect width='100' height='100' rx='28' fill='url(%23g)'/><text x='50' y='68' font-family='sans-serif' font-weight='900' font-size='52' fill='%23FFFFFF' text-anchor='middle'>LX</text></svg>">
+  
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@800;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --card-border: rgba(226, 232, 240, 0.8);
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --theme-color-1: #00C4FF;
+      --theme-color-2: #7000FF;
+      --theme-color-3: #FF007A;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #EEF2FF 0%, #F8FAFC 50%, #F1F5F9 100%);
+      font-family: 'Zen Maru Gothic', 'Plus Jakarta Sans', sans-serif;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: background 0.5s ease;
+    }
+
+    #flash-overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none !important;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.08s ease;
+    }
+
+    #effect-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none !important;
+      z-index: 2;
+    }
+
+    .container {
+      position: relative;
+      width: 90%;
+      max-width: 820px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 32px;
+      padding: 40px;
+      text-align: center;
+      z-index: 10;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.08),
+                  0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+      transition: transform 0.08s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--theme-color-1), var(--theme-color-2));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFF;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 900;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 12px rgba(0, 196, 255, 0.3);
+      transition: background 0.5s ease;
+    }
+
+    .title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 2rem;
+      font-weight: 900;
+      margin: 0;
+      background: linear-gradient(135deg, var(--theme-color-1) 0%, var(--theme-color-2) 50%, var(--theme-color-3) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 2px;
+      font-style: italic;
+      transition: all 0.5s ease;
+    }
+
+    .esc-hint {
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 6px 16px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 30px;
+    }
+
+    .stat-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 20px;
+      padding: 12px 8px;
+      transition: all 0.3s ease;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    .word-box {
+      background: #FFFFFF;
+      border: 2px solid #E2E8F0;
+      border-radius: 24px;
+      padding: 35px 20px;
+      position: relative;
+      margin-bottom: 10px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.03);
+      transition: border-color 0.3s ease;
+    }
+
+    /* DOPA ZONE: 単語そのものの周囲にもエフェクトを巻き込む */
+    .word-effect-zone {
+      position: absolute;
+      inset: -34px -28px;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 4;
+    }
+    .word-box > *:not(.word-effect-zone) {
+      position: relative;
+      z-index: 5;
+    }
+    .word-burst {
+      position: absolute;
+      left: 50%;
+      top: 43%;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%,-50%) scale(.2);
+      will-change: transform, opacity;
+    }
+    .word-burst.starburst {
+      background: transparent;
+      box-shadow:
+        0 -90px 0 0 currentColor,
+        45px -72px 0 -1px currentColor,
+        78px -42px 0 -2px currentColor,
+        90px 0 0 0 currentColor,
+        72px 45px 0 -1px currentColor,
+        42px 78px 0 -2px currentColor,
+        0 90px 0 0 currentColor,
+        -45px 72px 0 -1px currentColor,
+        -78px 42px 0 -2px currentColor,
+        -90px 0 0 0 currentColor,
+        -72px -45px 0 -1px currentColor,
+        -42px -78px 0 -2px currentColor;
+      animation: wordStarBurst .62s cubic-bezier(.12,.8,.18,1) forwards;
+    }
+    .word-burst.rayburst {
+      width: 4px; height: 54px;
+      background: currentColor;
+      box-shadow: 0 0 18px currentColor, 0 0 34px currentColor;
+      transform-origin: 50% 100%;
+      animation: wordRayBurst .62s cubic-bezier(.1,.75,.2,1) forwards;
+    }
+    .word-burst.sparkburst {
+      width: 5px; height: 5px;
+      box-shadow:
+        0 -120px 0 0 currentColor, 28px -106px 0 0 currentColor,
+        76px -76px 0 0 currentColor, 106px -28px 0 0 currentColor,
+        120px 0 0 0 currentColor, 106px 28px 0 0 currentColor,
+        76px 76px 0 0 currentColor, 28px 106px 0 0 currentColor,
+        0 120px 0 0 currentColor, -28px 106px 0 0 currentColor,
+        -76px 76px 0 0 currentColor, -106px 28px 0 0 currentColor,
+        -120px 0 0 0 currentColor, -106px -28px 0 0 currentColor,
+        -76px -76px 0 0 currentColor, -28px -106px 0 0 currentColor;
+      animation: wordSparkBurst .7s ease-out forwards;
+    }
+    @keyframes wordStarBurst {
+      0% { opacity: 0; transform: translate(-50%,-50%) scale(.15) rotate(0); }
+      12% { opacity: 1; }
+      55% { opacity: .95; transform: translate(-50%,-50%) scale(1.15) rotate(18deg); }
+      100% { opacity: 0; transform: translate(-50%,-50%) scale(1.55) rotate(34deg); }
+    }
+    @keyframes wordRayBurst {
+      0% { opacity: 0; transform: translate(-50%,-100%) scaleY(.15); }
+      12% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%,-100%) scaleY(1.65); }
+    }
+    @keyframes wordSparkBurst {
+      0% { opacity: 0; transform: translate(-50%,-50%) scale(.1) rotate(0); }
+      10% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%,-50%) scale(1.35) rotate(28deg); }
+    }
+
+    /* ローマ字を「文字ごと」に確実に確保。先頭文字が潰れたり消えたりしにくい */
+    .roma-display {
+      position: relative;
+      z-index: 7;
+      display: inline-flex;
+      justify-content: center;
+      align-items: baseline;
+      white-space: pre;
+      min-width: 100%;
+      overflow: visible;
+      text-rendering: geometricPrecision;
+      -webkit-font-smoothing: antialiased;
+    }
+    .roma-display .roma-char {
+      display: inline-block;
+      min-width: .68em;
+      text-align: center;
+      line-height: 1.15;
+      transform-origin: 50% 70%;
+    }
+    .roma-display .char-current {
+      min-width: .72em;
+      text-shadow: 0 0 14px currentColor, 0 0 28px currentColor;
+    }
+    .roma-display .char-typed {
+      min-width: .68em;
+    }
+
+
+    .furigana {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+      margin-bottom: 2px;
+      min-height: 1.5rem;
+    }
+
+    .japanese-word {
+      font-size: 2.8rem;
+      font-weight: 900;
+      margin-bottom: 15px;
+      color: var(--text-main);
+      letter-spacing: 2px;
+      min-height: 3.5rem;
+    }
+
+    .roma-display {
+      font-family: 'Plus Jakarta Sans', monospace;
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      min-height: 50px;
+      line-height: 50px;
+    }
+
+    .char-typed {
+      color: #CBD5E1;
+    }
+
+    .char-current {
+      color: var(--theme-color-1);
+      border-bottom: 4px solid var(--theme-color-1);
+      padding: 0 2px;
+      transition: color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .char-untyped {
+      color: var(--text-main);
+    }
+
+    .overdrive-bar-container {
+      width: 100%;
+      height: 8px;
+      background: #E2E8F0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 20px;
+    }
+
+    .overdrive-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--theme-color-1), var(--theme-color-2), var(--theme-color-3));
+      background-size: 200% 100%;
+      transition: width 0.15s ease-out;
+      animation: gradientShift 2s infinite linear;
+    }
+
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .pop-text {
+      position: absolute;
+      pointer-events: none;
+      font-family: 'Zen Maru Gothic', 'Plus Jakarta Sans', sans-serif;
+      font-weight: 900;
+      font-size: 2.5rem;
+      color: var(--theme-color-3);
+      text-shadow: 0 4px 12px rgba(255, 0, 122, 0.3);
+      animation: floatUp 0.5s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 100;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
+      50% { transform: translate(-50%, -100%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(1); }
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-radius: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 30px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 16px;
+      margin-top: 25px;
+    }
+
+    .btn {
+      position: relative;
+      z-index: 60;
+      background: linear-gradient(135deg, var(--theme-color-1) 0%, var(--theme-color-2) 100%);
+      color: #FFF;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.2rem;
+      font-weight: 800;
+      padding: 14px 40px;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer !important;
+      transition: all 0.2s ease;
+      box-shadow: 0 10px 20px rgba(0, 196, 255, 0.25);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 25px rgba(0, 196, 255, 0.35);
+    }
+
+    .btn-secondary {
+      background: #F1F5F9;
+      color: var(--text-main);
+      box-shadow: none;
+      border: 1px solid #E2E8F0;
+    }
+
+    .btn-secondary:hover {
+      background: #E2E8F0;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+    }
+
+    .rank-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 5.5rem;
+      font-weight: 900;
+      margin: 10px 0;
+    }
+
+    .rank-GOD {
+      background: linear-gradient(135deg, #FFC700 0%, #FF007A 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .rank-S { color: var(--theme-color-1); }
+    .rank-A { color: var(--theme-color-2); }
+    .rank-B { color: #10B981; }
+    .rank-C { color: var(--text-muted); }
+    .rank-D { color: #94A3B8; }
+    .score-guide { margin-top: 14px; font-size: .78rem; color: var(--text-muted); }
+    .score-guide strong { color: var(--text-main); }
+    .rank-progress { width:100%; height:6px; background:#E2E8F0; border-radius:99px; overflow:hidden; margin-top:7px; }
+    .rank-progress > div { height:100%; width:0%; background:linear-gradient(90deg,var(--theme-color-1),var(--theme-color-2),var(--theme-color-3)); transition:width .12s linear; }
+    .score-pop { position:fixed; pointer-events:none; z-index:200; font-weight:900; font-size:1.05rem; color:var(--theme-color-2); text-shadow:0 2px 10px rgba(112,0,255,.25); animation:scoreFloat .55s ease-out forwards; }
+    @keyframes scoreFloat { from{opacity:1;transform:translate(-50%,0) scale(.8)} to{opacity:0;transform:translate(-50%,-34px) scale(1.12)} }
+    .combo-badge { position:fixed; right:22px; bottom:20px; z-index:150; pointer-events:none; font-weight:900; opacity:0; transform:scale(.8); transition:opacity .12s,transform .12s; }
+    .combo-badge.show { opacity:1; transform:scale(1); }
+  </style>
+</head>
+<body>
+
+  <div id="flash-overlay"></div>
+  <canvas id="effect-canvas"></canvas>
+
+  <div class="container" id="game-box">
+    <div class="header">
+      <div class="title-group">
+        <div class="logo-icon" id="logo-icon">LX</div>
+        <h1 class="title">LX TYPING</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px"><button class="btn btn-secondary" id="bgm-btn" style="padding:8px 12px;font-size:.78rem">♪ BGM OFF</button><div class="esc-hint">ESC : 一時停止</div></div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">スコア</div>
+        <div class="stat-value" id="score">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">速度 (KPM)</div>
+        <div class="stat-value" id="kpm">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">精度</div>
+        <div class="stat-value" id="accuracy">100%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">残り時間</div>
+        <div class="stat-value" id="time">50</div>
+      </div>
+    </div>
+
+    <div class="word-box" id="word-box">
+      <div class="word-effect-zone" id="word-effect-zone"></div>
+      <div class="furigana" id="furigana-display"></div>
+      <div class="japanese-word" id="jp-display">準備はいいか？</div>
+      <div class="roma-display" id="roma-display">
+        <span class="char-untyped">スタート</span>
+      </div>
+      <div class="overdrive-bar-container">
+        <div class="overdrive-bar" id="overdrive-bar"></div>
+      </div>
+      <div class="score-guide" id="score-guide"><strong>+100</strong> 基本点　<strong>速度・コンボ・精度</strong>でさらに加点</div>
+      <div class="rank-progress"><div id="rank-progress-bar"></div></div>
+    </div>
+
+    <div class="overlay" id="start-overlay">
+      <h2 style="font-size: 2.2rem; font-weight: 900; margin: 0 0 10px 0;">洗練タイピング</h2>
+      <p style="color: var(--text-muted); font-size: 1rem; margin: 0 0 25px 0;">正確かつ高速に打つほど、エフェクトのデザイン・色・形状・光が進化します。</p>
+      <button class="btn" id="start-btn">スタート</button>
+    </div>
+
+    <div class="overlay" id="pause-overlay" style="display: none;">
+      <h2 style="font-size: 2.2rem; font-weight: 900; margin: 0 0 10px 0;">一時停止</h2>
+      <p style="color: var(--text-muted); margin: 0 0 20px 0;">どうする？</p>
+      <div class="btn-group">
+        <button class="btn" onclick="resumeGame()">再開</button>
+        <button class="btn btn-secondary" onclick="abortGame()">終了</button>
+      </div>
+    </div>
+  </div>
+  <div class="combo-badge" id="combo-badge"></div>
+
+  <script>
+    const WORD_DATABASE = [
+      { jp: "光速", kana: "こうそく", roma: "kousoku" },
+      { jp: "神速", kana: "しんそく", roma: "shinsoku" },
+      { jp: "覚醒", kana: "かくせい", roma: "kakusei" },
+      { jp: "限界", kana: "げんかい", roma: "genkai" },
+      { jp: "突破", kana: "とっぱ", roma: "toppa" },
+      { jp: "疾風", kana: "しっぷう", roma: "shippuu" },
+      { jp: "迅雷", kana: "じんらい", roma: "jinrai" },
+      { jp: "閃光", kana: "せんこう", roma: "senkou" },
+      { jp: "飛翔", kana: "ひしょう", roma: "hishou" },
+      { jp: "無限", kana: "むげん", roma: "mugen" },
+      { jp: "極致", kana: "きょくち", roma: "kyokuchi" },
+      { jp: "無双", kana: "むそう", roma: "musou" },
+      { jp: "頂上", kana: "ちょうじょう", roma: "choujou" },
+      { jp: "開眼", kana: "かいがん", roma: "kaigan" },
+      { jp: "連打", kana: "れんだ", roma: "renda" },
+      { jp: "瞬撃", kana: "しゅんげき", roma: "shungeki" },
+      { jp: "輝き", kana: "かがやき", roma: "kagayaki" },
+      { jp: "圧倒", kana: "あっとう", roma: "attou" },
+      { jp: "共鳴", kana: "きょうめい", roma: "kyoumei" },
+      { jp: "進化", kana: "しんか", roma: "shinka" },
+      { jp: "超打", kana: "ちょうだ", roma: "chouda" },
+      { jp: "全開", kana: "ぜんかい", roma: "zenkai" },
+      { jp: "波動", kana: "はどう", roma: "hadou" },
+      { jp: "次元", kana: "じげん", roma: "jigen" },
+      { jp: "幻影", kana: "げんえい", roma: "genei" },
+      { jp: "閃電", kana: "せんでん", roma: "senden" },
+      { jp: "無垢", kana: "むく", roma: "muku" },
+      { jp: "覇気", kana: "はき", roma: "haki" },
+      { jp: "絶技", kana: "ぜつぎ", roma: "zetsugi" },
+      { jp: "脈動", kana: "みゃくどう", roma: "myakudou" },
+      { jp: "天頂", kana: "てんちょう", roma: "tenchou" },
+      { jp: "一閃", kana: "いっせん", roma: "issen" },
+      { jp: "驚異", kana: "きょうい", roma: "kyoui" },
+      { jp: "旋風", kana: "せんぷう", roma: "senpuu" },
+      { jp: "絶頂", kana: "ぜっちょう", roma: "zetchou" },
+      { jp: "超越", kana: "ちょうえつ", roma: "chouetsu" },
+      { jp: "極光", kana: "きょっこう", roma: "kyokkou" },
+      { jp: "衝動", kana: "しょうどう", roma: "shoudou" },
+      { jp: "雷光", kana: "らいこう", roma: "raikou" },
+      { jp: "星屑", kana: "ほしくず", roma: "hoshikuzu" },
+      { jp: "超絶", kana: "ちょうぜつ", roma: "chouzetsu" },
+      { jp: "流星", kana: "りゅうせい", roma: "ryuusei" },
+      { jp: "躍動", kana: "やくどう", roma: "yakudou" },
+      { jp: "快感", kana: "かいかん", roma: "kaikan" },
+      { jp: "無敵", kana: "むてき", roma: "muteki" },
+      { jp: "集中", kana: "しゅうちゅう", roma: "shuuchuu" },
+      { jp: "閃き", kana: "ひらめき", roma: "hirameki" },
+      { jp: "剛速", kana: "ごうそく", roma: "gousoku" },
+      { jp: "神技", kana: "しんぎ", roma: "shingi" },
+      { jp: "今日はいい日だ", kana: "きょうはいいひだ", roma: "kyouhaiihida", type: "short" },
+      { jp: "明日はもっと速く", kana: "あしたはもっとはやく", roma: "ashitahamottohayaku", type: "short" },
+      { jp: "光が見える", kana: "ひかりがみえる", roma: "hikarigamieru", type: "short" },
+      { jp: "星が降る", kana: "ほしがふる", roma: "hoshigafuru", type: "short" },
+      { jp: "集中して打つ", kana: "しゅうちゅうしてうつ", roma: "shuuchuushiteutsu", type: "short" },
+      { jp: "正確にいこう", kana: "せいかくにいこう", roma: "seikakuniikou", type: "short" },
+      { jp: "ここから本番", kana: "ここからほんばん", roma: "kokokarahonban", type: "short" },
+      { jp: "まだまだいける", kana: "まだまだいける", roma: "madamadaikeru", type: "short" },
+      { jp: "速さより正確に", kana: "はやさよりせいかくに", roma: "hayasayoriseikakuni", type: "short" },
+      { jp: "一文字ずつ進む", kana: "ひともじずつすすむ", roma: "hitomojizutsususumu", type: "short" },
+      { jp: "最後まで打ち切る", kana: "さいごまでうちきる", roma: "saigomadeuchikiru", type: "short" },
+      { jp: "新しい世界へ", kana: "あたらしいせかいへ", roma: "atarashiisekaihe", type: "short" },
+      { jp: "力を抜いて打つ", kana: "ちからをぬいてうつ", roma: "chikarawonuiteutsu", type: "short" },
+      { jp: "リズムよく打つ", kana: "りずむよくうつ", roma: "rizumuyokuutsu", type: "short" },
+      { jp: "ミスを恐れない", kana: "みすをおそれない", roma: "misuwoosorenai", type: "short" },
+      { jp: "自分の限界を超える", kana: "じぶんのげんかいをこえる", roma: "jibunnogenkaiwokoeru", type: "short" },
+      { jp: "今の一打に集中", kana: "いまのいちだにしゅうちゅう", roma: "imanoichidanishuuchuu", type: "short" },
+      { jp: "もっと速くもっと正確に", kana: "もっとはやくもっとせいかくに", roma: "mottohayakumottoseikakuni", type: "short" },
+      { jp: "この速度を維持する", kana: "このそくどをいじする", roma: "konosokudowoijisuru", type: "short" },
+      { jp: "最高の一打を狙う", kana: "さいこうのいちだをねらう", roma: "saikounoichidawon erau".replace(/ /g, ""), type: "short" },
+      { jp: "爆発", kana: "ばくはつ", roma: "bakuhatsu" }
+    ];
+
+    let previousWord = "";
+    let currentWord = "";
+    let currentInputBuffer = "";
+    let currentCandidates = [];
+
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let totalKeys = 0;
+    let correctKeys = 0;
+    let startTime = null;
+    let timeLeft = 50;
+    let timerId = null;
+    let isPlaying = false;
+    let isPaused = false;
+    let dopaGauge = 0;
+    let lastRank = 'D';
+    let best = JSON.parse(localStorage.getItem('lx_typing_best') || '{"score":0,"kpm":0,"accuracy":0,"rank":"D"}');
+
+    // 「ちはtiもchiもOK」のため、かなごとに複数の入力候補を持つ。
+    const ROMA = {
+      'あ':['a'],'い':['i'],'う':['u'],'え':['e'],'お':['o'],
+      'か':['ka'],'き':['ki'],'く':['ku'],'け':['ke'],'こ':['ko'],
+      'さ':['sa'],'し':['shi','si','ci'],'す':['su'],'せ':['se'],'そ':['so'],
+      'た':['ta'],'ち':['chi','ti'],'つ':['tsu','tu'],'て':['te'],'と':['to'],
+      'な':['na'],'に':['ni'],'ぬ':['nu'],'ね':['ne'],'の':['no'],
+      'は':['ha'],'ひ':['hi'],'ふ':['fu','hu'],'へ':['he'],'ほ':['ho'],
+      'ま':['ma'],'み':['mi'],'む':['mu'],'め':['me'],'も':['mo'],
+      'や':['ya'],'ゆ':['yu'],'よ':['yo'],
+      'ら':['ra'],'り':['ri'],'る':['ru'],'れ':['re'],'ろ':['ro'],
+      'わ':['wa'],'を':['wo','o'],'ん':['n','nn',"n'"],
+      'が':['ga'],'ぎ':['gi'],'ぐ':['gu'],'げ':['ge'],'ご':['go'],
+      'ざ':['za'],'じ':['ji','zi'],'ず':['zu'],'ぜ':['ze'],'ぞ':['zo'],
+      'だ':['da'],'ぢ':['di','ji'],'づ':['du','zu'],'で':['de'],'ど':['do'],
+      'ば':['ba'],'び':['bi'],'ぶ':['bu'],'べ':['be'],'ぼ':['bo'],
+      'ぱ':['pa'],'ぴ':['pi'],'ぷ':['pu'],'ぺ':['pe'],'ぽ':['po'],
+      'ぁ':['xa','la'],'ぃ':['xi','li'],'ぅ':['xu','lu'],'ぇ':['xe','le'],'ぉ':['xo','lo'],
+      'っ':['xtsu','ltsu'],
+      'ー':['-'],
+      'きゃ':['kya'],'きゅ':['kyu'],'きょ':['kyo'],
+      'しゃ':['sha','sya'],'しゅ':['shu','syu'],'しょ':['sho','syo'],
+      'ちゃ':['cha','cya','tya'],'ちゅ':['chu','cyu','tyu'],'ちょ':['cho','cyo','tyo'],
+      'にゃ':['nya'],'にゅ':['nyu'],'にょ':['nyo'],
+      'ひゃ':['hya'],'ひゅ':['hyu'],'ひょ':['hyo'],
+      'みゃ':['mya'],'みゅ':['myu'],'みょ':['myo'],
+      'りゃ':['rya'],'りゅ':['ryu'],'りょ':['ryo'],
+      'ぎゃ':['gya'],'ぎゅ':['gyu'],'ぎょ':['gyo'],
+      'じゃ':['ja','jya','zya'],'じゅ':['ju','jyu','zyu'],'じょ':['jo','jyo','zyo'],
+      'びゃ':['bya'],'びゅ':['byu'],'びょ':['byo'],
+      'ぴゃ':['pya'],'ぴゅ':['pyu'],'ぴょ':['pyo'],
+      'うぃ':['wi'],'うぇ':['we'],'うぉ':['who','wo'],
+      'くぁ':['qa','qwa'],'くぃ':['qi'],'くぇ':['qe'],'くぉ':['qo'],
+      'ぐぁ':['gwa'],'ぐぃ':['gwi'],'ぐぇ':['gwe'],'ぐぉ':['gwo'],
+      'てぃ':['thi'],'でぃ':['dhi','di'],'とぅ':['twu','tu'],
+      'どぅ':['dwu','du'],'ふぁ':['fa'],'ふぃ':['fi'],'ふぇ':['fe'],'ふぉ':['fo'],
+      'ふゅ':['fyu']
+    };
+
+    function normalizeKey(key) {
+      return key.replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xfee0))
+                .replace(/　/g,' ').toLowerCase();
+    }
+
+    function kanaVariants(kana) {
+      const tokens=[];
+      for(let i=0;i<kana.length;i++){
+        const ch=kana[i];
+        if(ch==='っ' && i+1<kana.length){
+          // 促音は次の子音を重ねる入力を標準対応（もっと→motto, きって→kitte）。
+          const pair=kana.slice(i+1,i+3);
+          const nextOpts=ROMA[pair] || ROMA[kana[i+1]] || [kana[i+1]];
+          const doubled=new Set(['xtsu','ltsu']);
+          for(const n of nextOpts){
+            const consonant=n.match(/^[bcdfghjklmpqrstvwxyz]/i);
+            if(consonant) doubled.add(consonant[0].toLowerCase());
+          }
+          tokens.push([...doubled]);
+          continue;
+        }
+        const pair=kana.slice(i,i+2);
+        if(ROMA[pair]) { tokens.push(ROMA[pair]); i++; }
+        else tokens.push(ROMA[ch] || [ch]);
+      }
+      let out=[''];
+      for(const opts of tokens){
+        const next=[];
+        for(const a of out) for(const b of opts) next.push(a+b);
+        out=next;
+        if(out.length>5000) break;
+      }
+      return [...new Set(out)];
+    }
+
+    const canvas = document.getElementById('effect-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let audioCtx = null;
+    let masterGain = null, sfxGain = null, musicGain = null;
+    let bgmOn = false, bgmTimer = null, bgmStep = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        sfxGain = audioCtx.createGain();
+        musicGain = audioCtx.createGain();
+        masterGain.gain.value = .88;
+        sfxGain.gain.value = 1.0;
+        musicGain.gain.value = .055;
+        sfxGain.connect(masterGain); musicGain.connect(masterGain); masterGain.connect(audioCtx.destination);
+      }
+      if(audioCtx.state==='suspended') audioCtx.resume();
+    }
+
+    // LXタイピングの音は「鋭さ」ではなく、丸く・柔らかく・厚く。
+    // 高レベルほど音量を上げるのではなく、低い胴鳴りと倍音を少しずつ足す。
+    function softTone(freq, duration, volume, type='sine', startOffset=0, filterFreq=900){
+      if(!audioCtx || !sfxGain) return;
+      const now=audioCtx.currentTime+startOffset;
+      const osc=audioCtx.createOscillator();
+      const gain=audioCtx.createGain();
+      const filter=audioCtx.createBiquadFilter();
+      osc.type=type;
+      osc.frequency.setValueAtTime(freq,now);
+      osc.frequency.exponentialRampToValueAtTime(freq*0.985,now+duration);
+      filter.type='lowpass'; filter.frequency.setValueAtTime(filterFreq,now); filter.Q.value=.25;
+      gain.gain.setValueAtTime(.0001,now);
+      gain.gain.exponentialRampToValueAtTime(volume,now+.018);
+      gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+      osc.connect(filter); filter.connect(gain); gain.connect(sfxGain);
+      osc.start(now); osc.stop(now+duration+.015);
+    }
+
+    function playTypeSound(level){
+      if(!audioCtx || !sfxGain) return;
+      const stage=Math.max(0,Math.min(7,Math.floor(level)));
+      const roots=[156,165,175,185,196,208,220,233];
+      const root=roots[stage];
+      // 毎キー聞こえる「丸い」入力音。高音を尖らせず、胴鳴り＋柔らかな倍音。
+      const body=.42 + stage*.025;
+      softTone(root,.18,body,'sine',0,480+stage*35);
+      softTone(root*.5,.24,.16+stage*.010,'sine',.004,300+stage*22);
+      softTone(root*1.12,.16,.09+stage*.008,'triangle',.014,720+stage*45);
+    }
+
+    function playClearSound(level){
+      if(!audioCtx || !sfxGain) return;
+      const stage=Math.max(0,Math.min(7,Math.floor(level)));
+      const roots=[220,246.94,277.18,311.13,349.23,369.99,392,415.30];
+      const root=roots[stage];
+      // 「シュワッ」と広がる柔らかい3音。アタックを丸くする。
+      softTone(root,.40,.19,'sine',0,760+stage*70);
+      softTone(root*1.2,.34,.095,'sine',.045,900+stage*70);
+      softTone(root*1.5,.30,.062,'sine',.085,1050+stage*80);
+    }
+
+    function playLevelSound(level){
+      if(!audioCtx || !sfxGain) return;
+      const stage=Math.max(0,Math.min(7,Math.floor(level)));
+      const roots=[174,196,220,246.94,277.18,293.66,311.13,329.63];
+      const root=roots[stage];
+      // ファンファーレも鋭くせず、下からふわっと持ち上げる。
+      softTone(root,.38,.070,'sine',0,950+stage*100);
+      softTone(root*1.25,.34,.045,'sine',.08,1050+stage*100);
+      softTone(root*1.5,.32,.030,'sine',.16,1200+stage*100);
+      if(stage>=4) softTone(root*2,.44,.024,'sine',.22,1500);
+    }
+
+    function playMissSound() {
+      if (!audioCtx || !sfxGain) return;
+      softTone(130,.16,.055,'sine',0,500);
+    }
+
+    // 外部音源なし。低音量の手続き生成BGMなので軽く、ファイルも不要。
+    const bgmNotes=[261.63,329.63,392,493.88,392,329.63,293.66,349.23];
+    function musicTick(){
+      if(!bgmOn || !audioCtx || !musicGain) return;
+      const now=audioCtx.currentTime, root=bgmNotes[bgmStep%bgmNotes.length];
+      const o=audioCtx.createOscillator(), g=audioCtx.createGain(), f=audioCtx.createBiquadFilter();
+      o.type='sine'; o.frequency.value=root; f.type='lowpass'; f.frequency.value=950;
+      g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(.012,now+.08);g.gain.exponentialRampToValueAtTime(.0001,now+.48);
+      o.connect(f);f.connect(g);g.connect(musicGain);o.start(now);o.stop(now+.5);
+      bgmStep++;
+    }
+    function startBGM(){
+      initAudio(); if(bgmOn) return; bgmOn=true; bgmStep=0; musicGain.gain.setTargetAtTime(.055,audioCtx.currentTime,.04); musicTick(); bgmTimer=setInterval(musicTick,480);
+      const b=document.getElementById('bgm-btn'); if(b)b.textContent='♪ BGM ON';
+    }
+    function stopBGM(){
+      bgmOn=false; if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;} if(musicGain)musicGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.06);
+      const b=document.getElementById('bgm-btn'); if(b)b.textContent='♪ BGM OFF';
+    }
+    function toggleBGM(){ initAudio(); bgmOn?stopBGM():startBGM(); }
+    document.getElementById('bgm-btn').addEventListener('click',toggleBGM);
+
+    function spawnPopText(text, x, y) {
+      const el = document.createElement('div');
+      el.className = 'pop-text';
+      el.innerText = text;
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 500);
+    }
+
+    function nextWord() {
+      let candidate;
+      do { candidate=WORD_DATABASE[Math.floor(Math.random()*WORD_DATABASE.length)]; } while(candidate.jp===previousWord);
+      previousWord=candidate.jp; currentWord=candidate.jp; currentInputBuffer='';
+      currentCandidates=kanaVariants(candidate.kana);
+      document.getElementById('jp-display').innerText=candidate.jp;
+      document.getElementById('furigana-display').innerText=candidate.kana;
+      renderRoma();
+    }
+
+    function renderRoma() {
+      const shown = currentCandidates.find(v => v.startsWith(currentInputBuffer)) || currentCandidates[0] || '';
+      const typed = currentInputBuffer;
+
+      // 文字単位でDOMを作る。空文字spanを作らないことで先頭文字の欠落を防止。
+      const wrap = document.getElementById('roma-display');
+      wrap.innerHTML = '';
+
+      for (let i = 0; i < shown.length; i++) {
+        const span = document.createElement('span');
+        span.className = 'roma-char';
+        if (i < typed.length) span.classList.add('char-typed');
+        else if (i === typed.length) span.classList.add('char-current');
+        else span.classList.add('char-untyped');
+        span.textContent = shown[i];
+        wrap.appendChild(span);
+      }
+
+      // 入力途中で表示候補が切り替わっても、常に「次に打つ1文字」が見える。
+      if (!shown.length) {
+        const span = document.createElement('span');
+        span.className = 'roma-char char-current';
+        span.textContent = '•';
+        wrap.appendChild(span);
+      }
+    }
+
+    function currentKpm() {
+      if(!startTime) return 0;
+      const min=(Date.now()-startTime)/60000;
+      return min>0 ? Math.round(correctKeys/min) : 0;
+    }
+
+    // DOPAは「一瞬の速さ」ではなく、速さ・精度・コンボを長く積み上げた結果で育つ。
+    // 色の段階はかなり遠く、最高形態は本当に速く正確なプレイ向け。
+    function performanceLevel() {
+      const elapsed = startTime ? (Date.now() - startTime) / 1000 : 0;
+      const kpm = currentKpm();
+      const acc = totalKeys ? correctKeys / totalKeys : 1;
+
+      // 開始直後の瞬間的なKPMで一気に色が進まないよう、
+      // 「プレイ時間に応じて効いてくる持続評価」にする。
+      // 時間が経つほど評価の伸びが大きくなり、後半で頭打ちにならない。
+      const ramp = Math.min(1, Math.max(0, (elapsed - 3) / 42)); // 3秒まではほぼ青、45秒で完全反映
+      const speedKpm = kpm * ramp;
+      const speedPower = Math.max(0, speedKpm - 42) * 0.62;
+      const accuracyPower = Math.max(0, acc - 0.90) * 135 * ramp;
+      const comboPower = Math.min(220, combo * 0.24 * (0.35 + ramp * 0.65));
+      const scorePower = Math.pow(Math.max(0, score) / 1000, 0.62) * ramp * 2.2;
+      return Math.max(0, speedPower + accuracyPower + comboPower + scorePower);
+    }
+
+    function dopaStage(power = performanceLevel()) {
+      // 序盤の瞬間加速では進まず、積み上げができてから段階的に色が変わる。
+      // 上位ほど要求値を大きくして、時間とともにさらに育つ余地を残す。
+      if (power >= 330) return 7; // LEGENDARY
+      if (power >= 250) return 6; // rainbow
+      if (power >= 185) return 5; // violet
+      if (power >= 135) return 4; // magenta
+      if (power >= 92) return 3;  // gold
+      if (power >= 60) return 2;  // orange
+      if (power >= 32) return 1;  // cyan-blue
+      return 0;                    // blue
+    }
+
+    function dopaVisualPower(power = performanceLevel(), complete = false) {
+      const stage = dopaStage(power);
+      // powerそのものが伸び続けるので、上限で頭打ちにならない。
+      const base = Math.pow(Math.max(0, power), 0.82) * 2.15;
+      const stageBoost = [0, 12, 34, 68, 112, 165, 235, 330][stage];
+      const scoreBoost = Math.pow(Math.max(0, score), 0.42) * 0.72;
+      const comboBoost = Math.min(75, combo * 0.18);
+      const completeBoost = complete ? (85 + Math.pow(Math.max(0,power),0.75)*5.5 + stage*45) : 0;
+      return 4 + base + stageBoost + scoreBoost + comboBoost + completeBoost;
+    }
+
+    function dopaPalette(stage) {
+      return [
+        ['#35A9FF','#65C7FF'],
+        ['#2DD4FF','#38BDF8','#8BE8FF'],
+        ['#FF7417','#FF9E42','#FFD08A'],
+        ['#FFD12F','#FFB000','#FFF1A8'],
+        ['#FF4D8D','#FF7AB8','#FFD1E4'],
+        ['#9B5CFF','#C084FC','#E9D5FF'],
+        ['#36F1D0','#FFD43B','#FF4D8D','#7C6CFF','#FFFFFF'],
+        ['#FFFFFF','#36F1D0','#FFD43B','#FF4D8D','#7C6CFF','#35A9FF']
+      ][Math.min(7, stage)];
+    }
+
+    // ローマ字は「正解が一通り」ではなく、打ち方の違いを許容する。
+    function romajiAlternatives(roma) {
+      const bases = Array.isArray(roma) ? roma : [roma];
+      const out = new Set();
+      for (const base of bases) {
+        let expanded = new Set([base]);
+        const rules = [
+          [/chi/g, ['ti']], [/shi/g, ['si','ci']], [/tsu/g, ['tu']], [/fu/g, ['hu']],
+          [/ji/g, ['zi']], [/ja/g, ['zya']], [/ju/g, ['zyu']], [/jo/g, ['zyo']],
+          [/sha/g, ['sya']], [/shu/g, ['syu']], [/sho/g, ['syo']],
+          [/cha/g, ['tya','cya']], [/chu/g, ['tyu','cyu']], [/cho/g, ['tyo','cyo']]
+        ];
+        for (const [rx,reps] of rules) {
+          const next=new Set(expanded);
+          for(const x of expanded) for(const r of reps) next.add(x.replace(rx,r));
+          expanded=next;
+        }
+        for(const x of expanded){
+          out.add(x);
+          if(/nn$/.test(x)) out.add(x.slice(0,-1));
+          if(/n$/.test(x)) out.add(x+"'");
+        }
+      }
+      return [...out];
+    }
+
+    function currentTargets() { return romajiAlternatives(currentCandidates); }
+    function isValidPrefix(buffer) { return currentTargets().some(t => t.startsWith(buffer)); }
+    function isComplete(buffer) { return currentTargets().some(t => t === buffer); }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isPlaying) { if (isPaused) resumeGame(); else pauseGame(); return; }
+      if (!isPlaying || isPaused) return;
+      const key = normalizeKey(e.key);
+      if (key.length !== 1 || !/^[a-z0-9' ]$/.test(key)) return;
+      e.preventDefault();
+      totalKeys++;
+      const rect=document.getElementById('roma-display').getBoundingClientRect();
+      const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+      const testBuffer=currentInputBuffer+key;
+      const power=performanceLevel();
+      const stage=dopaStage(power);
+
+      if(isValidPrefix(testBuffer)){
+        correctKeys++; combo++; maxCombo=Math.max(maxCombo,combo);
+        const speedBonus=Math.min(420,Math.floor(currentKpm()/4));
+        const comboBonus=Math.min(420,Math.floor(combo*1.4));
+        const accuracyNow=totalKeys?correctKeys/totalKeys:1;
+        const accuracyBonus=accuracyNow>.99?80:accuracyNow>.97?40:accuracyNow>.92?20:0;
+        score += 25+speedBonus+comboBonus+accuracyBonus;
+        currentInputBuffer=testBuffer;
+        dopaGauge=Math.min(100,dopaGauge+2+Math.min(6,Math.floor(power/30)));
+        if(stage !== currentDopaStage){ currentDopaStage=stage; applyLevelDesign(stage); }
+        playTypeSound(Math.min(4, dopaStage(performanceLevel())));
+
+        // 入力中も「単語/短文の中心」から小さく爆発。速度が上がるほど少しずつ規模だけ増える。
+        dopaSync(power, combo, false);
+
+        if(dopaGauge>=100){
+          dopaGauge=0; score+=700+Math.floor(power*3);
+          spawnPopText('DOPA FEVER!!',innerWidth/2,innerHeight*.28);
+          // FEVERは特別に大きいが、粒数は少ない。
+          dopaSync(power+45, combo, true);
+        }
+        if(isComplete(currentInputBuffer)){
+          score+=450+Math.floor(power*4); dopaGauge=Math.min(100,dopaGauge+15);
+          spawnPopText(stage>=4?'ＬＥＧＥＮＤ！！！':stage>=3?'ＧＯＬＤ ＣＬＥＡＲ！':'CLEAR!',x,y-45);
+          // 打ち終わった瞬間だけ、一段階ではなく「桁違い」の完成爆発。
+          playClearSound(Math.min(4, dopaStage(power)));
+          dopaSync(power, combo, true);
+          nextWord();
+        } else renderRoma();
+        const acc=Math.round(correctKeys/totalKeys*100), r=getRank(score,acc);
+        if(r.rank!==lastRank){ playLevelSound(Math.min(4, dopaStage(power))); spawnPopText(`RANK UP!  ${lastRank} → ${r.rank}`,innerWidth/2,innerHeight*.2); dopaSync(power+22,combo,true); screenPulse(Math.min(8,stage+3)); lastRank=r.rank; }
+      }else{
+        combo=0; dopaGauge=Math.max(0,dopaGauge-10); playMissSound(); missBurst(x,y); missEffect(x,y);
+      }
+      updateStats();
+    });
+
+    function megaBurst(x,y,power,label){
+      // 旧仕様互換用。大量生成はしない。
+      const stage=dopaStage(power);
+      const palette=dopaPalette(stage);
+      const size=2.0 + Math.log1p(Math.max(0,power))*0.9 + stage*1.2;
+      const speed=2.2 + Math.log1p(Math.max(0,power))*0.8 + stage*1.2;
+      const count=stage>=4 ? 10 : stage>=3 ? 8 : stage>=2 ? 6 : 4;
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2;
+        addParticle({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:size*(.7+Math.random()*.8),color:palette[i%palette.length],shape:['star','spark','diamond','slash'][i%4],alpha:.9,life:.93,rot:Math.random()*6.28,vr:(Math.random()-.5)*.16});
+      }
+      if(stage>=2) screenPulse(stage+1);
+      if(stage>=4) screenShake(Math.min(10,2+Math.sqrt(power)*.35));
+    }
+
+    function missBurst(x,y){
+      for(let i=0;i<4;i++){const a=Math.random()*6.28; addParticle({x,y,vx:Math.cos(a)*2.5,vy:Math.sin(a)*2.5,size:2.5,color:'#94A3B8',shape:'cross',alpha:.6,life:.92,rot:0,vr:.08});}
+    }
+
+    function screenPulse(power){
+      const f=document.getElementById('flash-overlay');
+      const stage=Math.min(7,Math.floor(power));
+      const colors=['53,169,255','45,212,255','255,122,24','255,212,59','255,77,141','155,92,255','54,241,208','255,255,255'];
+      const rgb=colors[stage];
+      f.style.background=`radial-gradient(circle, rgba(${rgb},.28), transparent 68%)`;
+      f.style.opacity=Math.min(.10+stage*.055,.34);
+      setTimeout(()=>f.style.opacity=0,35+stage*10);
+    }
+
+    function screenShake(power){
+      // 高レベルほど「画面そのもの」が揺れる。低レベルではほぼ気づかない程度。
+      const strength=Math.min(42, Math.max(0.8, power));
+      const box=document.getElementById('game-box');
+      const bx=strength*.55, by=strength*.45;
+      box.animate([
+        {transform:`translate(${(Math.random()-.5)*bx}px,${(Math.random()-.5)*by}px)`},
+        {transform:`translate(${(Math.random()-.5)*bx}px,${(Math.random()-.5)*by}px)`},
+        {transform:'translate(0,0)'}
+      ],{duration:90+Math.min(90,strength*2),easing:'cubic-bezier(.2,.8,.2,1)'});
+      if(strength>=10){
+        const sx=Math.min(28,strength*.42), sy=Math.min(22,strength*.34);
+        document.body.animate([
+          {transform:`translate(${(Math.random()-.5)*sx}px,${(Math.random()-.5)*sy}px)`},
+          {transform:`translate(${(Math.random()-.5)*sx}px,${(Math.random()-.5)*sy}px)`},
+          {transform:'translate(0,0)'}
+        ],{duration:105+Math.min(100,strength*2.2),easing:'cubic-bezier(.2,.8,.2,1)'});
+      }
+    }
+
+    function gradeRank(kpm, accuracy, maxCombo) {
+      const speed = kpm>=300?'SS':kpm>=240?'S':kpm>=180?'A':kpm>=120?'B':'C';
+      const acc = accuracy>=98?'SS':accuracy>=95?'S':accuracy>=90?'A':accuracy>=80?'B':'C';
+      const combo = maxCombo>=100?'SS':maxCombo>=60?'S':maxCombo>=30?'A':maxCombo>=15?'B':'C';
+      const order=['C','B','A','S','SS'];
+      const overall = order[Math.min(order.indexOf(speed),order.indexOf(acc),order.indexOf(combo))];
+      return {speed,acc,combo,overall};
+    }
+
+    function getRank(score, accuracy){
+      const kpm=currentKpm();
+      const g=gradeRank(kpm,accuracy,maxCombo);
+      // 3項目のうち一番弱いものを基準にするので、
+      // 「速度SS・精度A・コンボSSなのにB」のような不自然な結果を防ぐ。
+      if(g.overall==='SS' && score>=60000 && accuracy>=98.5 && kpm>=300 && maxCombo>=100) return {rank:'LEGEND',text:'伝説の領域'};
+      if(g.overall==='SS' && score>=36000 && accuracy>=97.5 && kpm>=270 && maxCombo>=70) return {rank:'GOD',text:'神の領域'};
+      if(g.overall==='SS') return {rank:'SS',text:'限界突破'};
+      if(g.overall==='S') return {rank:'S',text:'超感覚タイパー'};
+      if(g.overall==='A') return {rank:'A',text:'一流の指さばき'};
+      if(g.overall==='B') return {rank:'B',text:'かなりドパってる'};
+      return {rank:'C',text:'いい感じ'};
+    }
+
+    function updateStats(){
+      const kpm=currentKpm();
+      const accuracy=totalKeys?Math.round(correctKeys/totalKeys*100):100;
+      document.getElementById('score').innerText=score;
+      document.getElementById('kpm').innerText=kpm;
+      document.getElementById('accuracy').innerText=accuracy+'%';
+      document.getElementById('time').innerText=timeLeft;
+      const drive=Math.min(100,(kpm/300)*58 + Math.max(0,accuracy-80)*1.9 + Math.min(18,combo*.12));
+      document.getElementById('overdrive-bar').style.width=Math.max(drive,dopaGauge)+'%';
+      const rank=getRank(score,accuracy);
+      const g=gradeRank(kpm,accuracy,maxCombo);
+      const gradeOrder=['C','B','A','S','SS'];
+      const rankOrder=['C','B','A','S','SS','GOD','LEGEND'];
+      const idx=Math.max(0,rankOrder.indexOf(rank.rank));
+      const thresholds=[0,2500,6500,14000,26000,42000,65000];
+      const next=idx<rankOrder.length-1?thresholds[idx+1]:Math.max(90000,score+1);
+      const prev=thresholds[idx] ?? 0;
+      document.getElementById('rank-progress-bar').style.width=Math.min(100,Math.max(0,(score-prev)/(next-prev)*100))+'%';
+      document.getElementById('score-guide').innerHTML=`<strong>${rank.rank}</strong> ${rank.text}　｜　速度 ${g.speed} ・ 正確さ ${g.acc} ・ コンボ ${g.combo}　｜　次ランクまで ${Math.max(0,next-score).toLocaleString()}点`;
+    }
+
+    function spawnScorePop(text,x,y){
+      const el=document.createElement('div'); el.className='score-pop'; el.textContent=text; el.style.left=x+'px'; el.style.top=y+'px';
+      document.body.appendChild(el); setTimeout(()=>el.remove(),600);
+    }
+
+    function spawnPopText(text,x,y){
+      const el=document.createElement('div'); el.className='pop-text'; el.innerText=text; el.style.left=x+'px'; el.style.top=y+'px'; document.body.appendChild(el); setTimeout(()=>el.remove(),500);
+    }
+
+    // DOMエフェクトは使わずCanvasだけで処理する。入力中は軽く、完成時だけ大きく。
+    function wordLocalBurst(power, combo, complete=false){
+      const rect=document.getElementById('jp-display').getBoundingClientRect();
+      const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
+      const stage=dopaStage(power);
+      const palette=dopaPalette(stage);
+      const scale=3.2 + Math.pow(Math.max(0,power),0.62)*1.85 + [0,5,14,28,48,76,112,165][stage];
+      const count=complete ? (stage>=7?30:stage>=6?26:stage>=5?22:stage>=4?19:stage>=3?16:stage>=2?13:10) : (stage>=7?15:stage>=6?13:stage>=5?11:stage>=4?10:stage>=3?9:stage>=2?7:5);
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2;
+        const radius=Math.max(rect.width,rect.height)*(.35+Math.random()*.25);
+        const speed=(3.2+scale*1.15)*(complete?3.0:1);
+        addParticle({x:cx+Math.cos(a)*radius,y:cy+Math.sin(a)*radius*.55,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:(3.0+scale*1.55)*(complete?2.35:1),color:palette[i%palette.length],shape:['star','spark','diamond','slash'][i%4],alpha:.92,life:.94,rot:Math.random()*6.28,vr:(Math.random()-.5)*.12});
+      }
+    }
+
+    function dopaSync(power, combo, complete=false){
+      const visualPower=dopaVisualPower(power,complete);
+      const rect=document.getElementById('jp-display').getBoundingClientRect();
+      const wx=rect.left+rect.width/2, wy=rect.top+rect.height/2;
+
+      // 入力中: 小さな爆発。完成: ここから桁違いに拡大。
+      wordLocalBurst(visualPower,combo,complete);
+      burstEffects(wx,wy,visualPower,combo,complete);
+
+      // 画面全体へ広がるのは速度・精度が育ってから。初期は極小。
+      const stage=dopaStage(power);
+      if(stage>=1) screenRush(visualPower, complete);
+      if(stage>=2) screenRush(visualPower*1.18, complete);
+      if(stage>=4) screenRush(visualPower*1.28, complete);
+      if(stage>=2) screenPulse(stage+1);
+      if(stage>=3 && complete) megaBurst(wx,wy,visualPower+45,'CLEAR');
+      // レベルが上がるほど、入力中でも画面全体が少しずつ揺れる。
+      const shakeEvery = stage>=7 ? 2 : stage>=6 ? 3 : stage>=5 ? 4 : stage>=4 ? 5 : stage>=3 ? 7 : stage>=2 ? 12 : 0;
+      if(shakeEvery && combo>0 && combo%shakeEvery===0){
+        const shakePower = Math.pow(stage+1,1.55)*2.2 + Math.log1p(visualPower)*1.7;
+        screenShake(Math.min(42, shakePower));
+      }
+      if(stage>=5 && complete) screenShake(Math.min(42, 10 + Math.pow(stage+1,1.65)*2.4 + Math.log1p(visualPower)*2.4));
+    }
+
+    function burstEffects(x,y,power,combo,complete=false){
+      const stage=dopaStage(power);
+      const scale=3.8 + Math.pow(Math.max(0,power),0.66)*2.05 + [0,6,16,32,54,84,124,180][stage];
+      const palette=dopaPalette(stage);
+      // 数を無限に増やさず、サイズ・速度・飛距離で段階差を大きくする。
+      const count=complete ? (stage>=7?34:stage>=6?30:stage>=5?26:stage>=4?22:stage>=3?19:stage>=2?16:13) : (stage>=7?17:stage>=6?15:stage>=5?13:stage>=4?11:stage>=3?9:stage>=2?8:6);
+      const speed=(4.2+scale*2.65)*(complete?3.4:1);
+      const size=(3.6+scale*1.75)*(complete?3.0:1);
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2;
+        addParticle({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,size:size*(.7+Math.random()*.7),color:palette[i%palette.length],shape:['star','spark','diamond','slash'][i%4],alpha:.95,life:.92,rot:Math.random()*6.28,vr:(Math.random()-.5)*.16});
+      }
+      if(complete){
+        // 完成時は速度・移動距離を大きくするだけ。粒数を爆増させない。
+        const rays=Math.min(14,5+stage*2);
+        for(let i=0;i<rays;i++){
+          const a=(Math.PI*2/rays)*i+Math.random()*.18;
+          addParticle({x,y,vx:Math.cos(a)*(8+scale*2.2),vy:Math.sin(a)*(8+scale*2.2),size:1.8+scale*.48,color:palette[i%palette.length],shape:'slash',alpha:.8,life:.97,rot:a,vr:0});
+        }
+      }
+    }
+
+    function screenRush(power,complete=false){
+      const stage=dopaStage(power);
+      const count=complete ? Math.min(6,2+stage) : (stage>=3?2:1);
+      const speed=4.2+Math.log1p(Math.max(0,power))*1.05 + stage*1.7;
+      for(let i=0;i<count;i++){
+        const y=Math.random()*canvas.height;
+        addParticle({x:-40,y,vx:speed+Math.random()*speed*.4,vy:(Math.random()-.5)*1.5,size:1.2+Math.log1p(Math.max(0,power))*.15+stage*.28,alpha:.5,life:.965,color:dopaPalette(stage)[i%dopaPalette(stage).length],shape:'slash',rot:0,vr:0});
+      }
+    }
+
+    function wordClearBurst(x,y,power){
+      // 完成爆発の専用入口。ここも数ではなくサイズ・速度でスケール。
+      const stage=dopaStage(power);
+      const palette=dopaPalette(stage);
+      const scale=Math.sqrt(Math.max(0,power)+1);
+      const count=stage>=4?10:stage>=3?8:6;
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2, s=10+scale*2.5;
+        addParticle({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:4+scale*1.4,color:palette[i%palette.length],shape:['star','diamond','spark','slash'][i%4],alpha:1,life:.95,rot:Math.random()*6.28,vr:(Math.random()-.5)*.2});
+      }
+    }
+
+    function missEffect(x,y){ addParticle({x,y,vx:0,vy:0,size:18,color:'#FF5252',shape:'cross',alpha:.65,life:.86,rot:Math.PI/4}); }
+
+    // パーティクル上限は低く固定。派手さは「数」ではなく「大きさ・速度・飛距離」で出す。
+    const MAX_PARTICLES = 140;
+    function addParticle(p){
+      if(particles.length >= MAX_PARTICLES) particles.shift();
+      particles.push(p);
+    }
+
+    function renderParticles(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let i=particles.length-1;i>=0;i--){
+        const p=particles[i];
+        p.x+=p.vx||0; p.y+=p.vy||0;
+        p.vx=(p.vx||0)*.988; p.vy=(p.vy||0)*.988+.045;
+        p.alpha*=p.life||.96; p.size*=.972; p.rot=(p.rot||0)+(p.vr||0);
+        if(p.alpha<.018||p.size<.5){particles.splice(i,1);continue;}
+        ctx.globalAlpha=Math.max(0,p.alpha); ctx.fillStyle=p.color; ctx.strokeStyle=p.color;
+        ctx.lineWidth=Math.max(.8,p.size*.10); ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot||0); ctx.beginPath();
+        if(p.shape==='diamond'){ctx.moveTo(0,-p.size);ctx.lineTo(p.size,0);ctx.lineTo(0,p.size);ctx.lineTo(-p.size,0);ctx.closePath();ctx.fill();}
+        else if(p.shape==='star'){for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,r=j%2?p.size*.42:p.size;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();}
+        else if(p.shape==='triangle'){ctx.moveTo(0,-p.size);ctx.lineTo(p.size,p.size);ctx.lineTo(-p.size,p.size);ctx.closePath();ctx.fill();}
+        else if(p.shape==='spark'){ctx.moveTo(-p.size*2.8,0);ctx.lineTo(p.size*2.8,0);ctx.moveTo(0,-p.size*2.8);ctx.lineTo(0,p.size*2.8);ctx.stroke();}
+        else if(p.shape==='cross'){ctx.moveTo(-p.size*1.8,-p.size*1.8);ctx.lineTo(p.size*1.8,p.size*1.8);ctx.moveTo(p.size*1.8,-p.size*1.8);ctx.lineTo(-p.size*1.8,p.size*1.8);ctx.stroke();}
+        else if(p.shape==='slash'){ctx.moveTo(-p.size*3,0);ctx.lineTo(p.size*3,0);ctx.stroke();}
+        ctx.restore();
+      }
+      ctx.globalAlpha=1; requestAnimationFrame(renderParticles);
+    }
+    renderParticles();
+
+    function applyLevelDesign(level){
+      const themes=[
+        {c1:'#35A9FF',c2:'#35A9FF',c3:'#5BC0FF'},
+        {c1:'#2DD4FF',c2:'#38BDF8',c3:'#8BE8FF'},
+        {c1:'#FF7A18',c2:'#FF9F43',c3:'#FFD08A'},
+        {c1:'#FFD43B',c2:'#FFB000',c3:'#FFF0A6'},
+        {c1:'#FF4D8D',c2:'#FF7AB8',c3:'#FFD1E4'},
+        {c1:'#9B5CFF',c2:'#C084FC',c3:'#E9D5FF'},
+        {c1:'#36F1D0',c2:'#FF4D8D',c3:'#FFD43B'},
+        {c1:'#FFFFFF',c2:'#36F1D0',c3:'#FF4D8D'}
+      ];
+      const t=themes[Math.min(level,themes.length-1)];
+      document.documentElement.style.setProperty('--theme-color-1',t.c1);
+      document.documentElement.style.setProperty('--theme-color-2',t.c2);
+      document.documentElement.style.setProperty('--theme-color-3',t.c3);
+    }
+
+    let countdownId=null;
+    let currentDopaStage=0;
+    function ambientStars() {
+      // 背景に常時ほんのり浮く星。ゲーム中は入力エフェクトに負けない強さで、普段は控えめ。
+      if (particles.length > 70) return;
+      for (let i = 0; i < 6; i++) {
+        addParticle({
+          x: Math.random()*canvas.width,
+          y: Math.random()*canvas.height,
+          vx: (Math.random()-.5)*.12,
+          vy: (Math.random()-.5)*.12,
+          size: .8 + Math.random()*2.2,
+          color: ['#FFFFFF','#C4B5FD','#93C5FD','#F9A8D4'][Math.floor(Math.random()*4)],
+          shape: Math.random() < .68 ? 'star' : (Math.random() < .5 ? 'spark' : 'diamond'),
+          alpha: .18 + Math.random()*.22,
+          life: .9995,
+          rot: Math.random()*6.28,
+          vr: .002
+        });
+      }
+    }
+    setInterval(ambientStars, 850);
+
+    function startGame(){
+      if(countdownId) clearInterval(countdownId);
+      if(timerId) clearInterval(timerId);
+      score=0;combo=0;maxCombo=0;totalKeys=0;correctKeys=0;timeLeft=50;isPlaying=false;isPaused=false;startTime=null;dopaGauge=0;lastRank='D';particles.length=0;currentDopaStage=0;applyLevelDesign(0);
+      try{initAudio();if(audioCtx?.state==='suspended')audioCtx.resume();}catch(e){}
+      const overlay=document.getElementById('start-overlay');
+      overlay.style.display='flex';
+      overlay.innerHTML=`<div id="countdown-number" style="font-size:7rem;font-weight:900;line-height:1;background:linear-gradient(135deg,var(--theme-color-1),var(--theme-color-2),var(--theme-color-3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">3</div><p style="margin:18px 0 0;color:var(--text-muted);font-weight:800;">準備……ドパれ。</p>`;
+      nextWord(); updateStats();
+      let n=3;
+      countdownId=setInterval(()=>{
+        const el=document.getElementById('countdown-number');
+        if(n>0){ if(el){el.textContent=n; el.animate([{transform:'scale(.72)',opacity:.25},{transform:'scale(1)',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});} n--; return; }
+        if(el){el.textContent='START!';el.animate([{transform:'scale(.7)',opacity:.2},{transform:'scale(1.15)',opacity:1},{transform:'scale(1)',opacity:1}],{duration:380});}
+        playTypeSound(1); screenPulse(1);
+        setTimeout(()=>{
+          clearInterval(countdownId); countdownId=null; overlay.style.display='none';
+          isPlaying=true; startTime=Date.now(); timeLeft=50; updateStats();
+          timerId=setInterval(()=>{ if(!isPaused&&isPlaying){ timeLeft--; document.getElementById('time').innerText=timeLeft; if(timeLeft<=0) endGame(); } },1000);
+        },420);
+      },700);
+    }
+    document.getElementById('start-btn').addEventListener('click',startGame);
+    function pauseGame(){isPaused=true;document.getElementById('pause-overlay').style.display='flex';}
+    function resumeGame(){isPaused=false;document.getElementById('pause-overlay').style.display='none';}
+    function abortGame(){endGame(true);}
+
+    function endGame(isAborted=false){
+      isPlaying=false;isPaused=false;clearInterval(timerId);
+      const accuracy=totalKeys?Math.round(correctKeys/totalKeys*100):0; const info=getRank(score,accuracy); const kpm=currentKpm(); const improved=score>best.score; if(improved || kpm>best.kpm || accuracy>best.accuracy){ best={score:Math.max(best.score,score),kpm:Math.max(best.kpm,kpm),accuracy:Math.max(best.accuracy,accuracy),rank:info.rank}; localStorage.setItem('lx_typing_best',JSON.stringify(best)); }
+      const overlay=document.getElementById('start-overlay'); overlay.style.display='flex';document.getElementById('pause-overlay').style.display='none';
+      overlay.innerHTML=`<h2 style="font-size:1.8rem;font-weight:800;margin:0;color:var(--text-muted);">${isAborted?'途中終了':'RESULT'}</h2><div class="rank-display rank-${info.rank}">${info.rank}</div><p style="font-size:1.2rem;margin:0 0 15px;font-weight:800;">${info.text}</p><p style="font-size:1.7rem;margin:5px 0;">スコア: <strong>${score.toLocaleString()}</strong></p><p style="font-size:1rem;color:var(--text-muted);margin:0 0 12px;">KPM: ${kpm} / 精度: ${accuracy}% / 最大コンボ: ${maxCombo}</p><div style="font-size:.9rem;margin-bottom:8px;">速度 <strong>${kpm>=300?'SS':kpm>=240?'S':kpm>=180?'A':kpm>=120?'B':'C'}</strong>　正確さ <strong>${accuracy>=98?'SS':accuracy>=95?'S':accuracy>=90?'A':accuracy>=80?'B':'C'}</strong>　コンボ <strong>${maxCombo>=100?'SS':maxCombo>=60?'S':maxCombo>=30?'A':maxCombo>=15?'B':'C'}</strong></div><div style="font-size:.82rem;color:var(--text-muted);margin-bottom:18px;">BEST　スコア ${best.score.toLocaleString()} / KPM ${best.kpm} / 精度 ${best.accuracy}%</div><div style="font-size:.85rem;color:var(--text-muted);margin-bottom:18px;">速さ・正確さ・コンボが高いほどスコアとドパ度が上昇</div><button class="btn" onclick="startGame()">もう一度</button>`;
+    }
+  </script>
+</body>
+</html>
