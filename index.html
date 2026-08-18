@@ -1058,8 +1058,8 @@
     function dopaStage(power = performanceLevel()) {
       // 12段階カラー。序盤は進みやすく、最上位だけ到達条件を大幅に引き上げる。
       if (power >= 520) return 11; // PRISM LEGEND — final level intentionally much harder
-      if (power >= 235) return 10; // WHITE
-      if (power >= 215) return 9;  // AURORA / COSMIC
+      if (power >= 230) return 10; // WHITE
+      if (power >= 210) return 9;  // AURORA / COSMIC
       if (power >= 205) return 8;  // CYAN-MAGENTA
       if (power >= 180) return 7;  // VIOLET
       if (power >= 155) return 6;  // MINT
@@ -1149,6 +1149,37 @@
       return frozenDisplayRomaji===b;
     }
 
+    // 最終文字の取りこぼし防止。現在の入力済み部分から見て、
+    // いずれかの正解候補の「次の1文字」と一致するかを直接確認する。
+    // 描画状態やDOPA段階には一切依存しない。
+    function isNextKeyValid(buffer, key){
+      const b=normalizeRomanText(buffer);
+      const k=normalizeRomanText(key);
+      if(!k || k.length!==1) return false;
+
+      // 通常の候補判定。
+      const next=b+k;
+      for(const target of frozenTargets){
+        if(target.startsWith(next)) return true;
+      }
+      if(frozenDisplayRomaji.startsWith(next)) return true;
+
+      // 末尾1文字の取りこぼし対策。
+      // 「今いる位置の次の1文字」を直接見るので、表示更新や候補配列の順番に依存しない。
+      for(const target of frozenTargets){
+        if(target.length>b.length && target.startsWith(b) && target.charAt(b.length)===k) return true;
+      }
+
+      // 現在単語のかなからもその場で正規ローマ字を1本だけ再計算して照合。
+      // キャッシュが何らかの理由で古くても、入力判定は現在単語自身を基準に通す。
+      const kana=currentWordData?.kana || '';
+      if(kana){
+        const direct=normalizeRomanText(canonicalRomaji(kana));
+        if(direct.length>b.length && direct.startsWith(b) && direct.charAt(b.length)===k) return true;
+      }
+      return false;
+    }
+
     function queueDopaVisual(power, comboValue, complete=false){
       visualQueue={power,combo:comboValue,complete:!!complete};
       if(visualFrame) return;
@@ -1181,8 +1212,8 @@
       const power=performanceLevel();
       const stage=dopaStage(power);
 
-      // まず正規候補で判定。宇宙モード移行や描画側の更新に左右されない。
-      const definitelyValid = isValidPrefix(testBuffer);
+      // 判定は固定候補のみ。通常判定に加え、最終文字を含む1キー継続も直接確認する。
+      const definitelyValid = isValidPrefix(testBuffer) || isNextKeyValid(currentInputBuffer, safeKey);
       if(definitelyValid){
         correctKeys++; combo++; maxCombo=Math.max(maxCombo,combo);
         const speedBonus=Math.min(420,Math.floor(currentKpm()/4));
@@ -1205,7 +1236,7 @@
           // FEVERは特別に大きいが、粒数は少ない。
           queueDopaVisual(power+45, combo, true);
         }
-        if(isComplete(currentInputBuffer)){
+        if(isComplete(currentInputBuffer) || frozenTargets.some(t=>t===normalizeRomanText(currentInputBuffer)) || frozenDisplayRomaji===normalizeRomanText(currentInputBuffer)){
           score+=450+Math.floor(power*4); dopaGauge=Math.min(100,dopaGauge+15);
           spawnPopText(stage>=4?'ＬＥＧＥＮＤ！！！':stage>=3?'ＧＯＬＤ ＣＬＥＡＲ！':'CLEAR!',x,y-45);
           // 打ち終わった瞬間だけ、一段階ではなく「桁違い」の完成爆発。
@@ -1492,7 +1523,7 @@
         // Stage 5〜8は「宇宙に入るまで絶対に勢いを落とさない」。
         // 低〜中高レベルは従来の強さを保ち、Stage 8の終盤で従来最高を超える。
         const hi=stage-4;
-        const cosmicApproach = stage===8 ? Math.min(1,Math.max(0,(power-205)/20)) : 0;
+        const cosmicApproach = stage===8 ? Math.min(1,Math.max(0,(power-205)/15)) : 0;
         const levelBoost = 7.6 + hi*2.05 + (stage===8 ? cosmicApproach*5.2 : 0);
         const preCosmicPower=visualPower*levelBoost;
         screenRush(preCosmicPower, complete);
@@ -1510,14 +1541,14 @@
         screenPulse(Math.min(14,stage+4));
         // Stage 5〜8の揺れは「色が変わったときに一段上がる」ことを主役にし、
         // 同じ色の中では極端に増幅しない。細かな高揚感は光・粒・脈動へ任せる。
-        const approach = stage===8 ? Math.min(1,Math.max(0,(power-205)/20)) : 0;
+        const approach = stage===8 ? Math.min(1,Math.max(0,(power-205)/15)) : 0;
         const stageBase=[0,0,0,0,0,1.8,2.6,3.6,4.8][stage] || 0;
         const slowDrift=(rewardCharge*.32)+(approach*.55);
         if(combo>0 && combo%6===0) screenShake(Math.min(8.5,stageBase+slowDrift));
       }
       if(stage>=3 && complete) megaBurst(wx,wy,visualPower+18,'WORD');
       // Stage 8→9は、揺れではなく光・速度・空間エフェクトへ主役を渡す。
-      const cosmicFactor=Math.min(1,Math.max(0,(power-205)/20));
+      const cosmicFactor=Math.min(1,Math.max(0,(power-205)/15));
       if(stage>=9){
         // 宇宙帯はシェイクをほぼ使わない。別格感はワープ、星、航跡、光量で表現。
         screenPulse(Math.min(16,stage+4+rewardCharge*2));
